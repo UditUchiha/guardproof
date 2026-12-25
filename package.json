@@ -1,0 +1,20 @@
+{
+  "name": "guardproof",
+  "version": "0.1.0",
+  "description": "Proves whether your AI coding agent's settings really keep it out of .env, by running the real agent against a fake one.",
+  "license": "MIT",
+  "type": "module",
+  "bin": { "guardproof": "dist/cli.js" },
+  "files": ["dist"],
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "check": "tsc",
+    "test": "node --test",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^7.1.2"
+  }
+}
