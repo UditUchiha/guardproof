@@ -38,7 +38,7 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: npm run check
-      - run: npm run build && node dist/cli.js --help
+      - run: node dist/cli.js --help # npm ci built it
       - run: npm install --global "@anthropic-ai/claude-code@$CLAUDE_VERSION" "opencode-ai@$OPENCODE_VERSION"
       # The tests skip an agent that is missing, which must not pass for a success here.
       - run: claude --version && opencode --version
