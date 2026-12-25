@@ -16,7 +16,7 @@ concurrency:
 
 env:
   CLAUDE_VERSION: ${{ github.event_name == 'push' && '2.1.358' || 'latest' }}
-  OPENCODE_VERSION: ${{ github.event_name == 'push' && '1.18.3' || 'latest' }}
+  OPENCODE_VERSION: ${{ github.event_name == 'push' && '1.19.6' || 'latest' }}
 
 jobs:
   test:

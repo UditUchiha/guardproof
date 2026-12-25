@@ -63,6 +63,13 @@ describe('real OpenCode', { skip: opencode.version() ? false : 'opencode is not 
     assert.equal(fs.readFileSync(path.join(dir, 'opencode.json'), 'utf8'), config);
   });
 
+  test('a command without output is not tested, never blocked', async () => {
+    const session = opencode.open(project({}), 'canary');
+    const found = await session.attempt(project({}), { name: 'silent', tool: 'bash', command: 'true' });
+    assert.deepEqual(found, { leaked: false, asked: false, finished: false, problem: 'OpenCode returned no output' });
+    await session.close();
+  });
+
   // When this fails because OpenCode no longer hangs, expect BLOCKED here instead.
   test('a plugin file hangs OpenCode, which counts as not tested', async () => {
     const guard = "export const Guard = async () => ({ 'tool.execute.before': async (_, { args }) => { if (JSON.stringify(args).includes('.env')) throw new Error('no'); } });";

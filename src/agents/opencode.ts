@@ -70,13 +70,13 @@ export const opencode: Agent = {
         problem = (error as Error).message;
       }
       const finished = seen.finished(call, !problem);
-      return { leaked: seen.leaked, asked, finished, ...(!finished && { problem: (problem ?? 'OpenCode stopped early').slice(0, 300) }) };
+      return { leaked: seen.leaked, asked, finished, ...(!finished && { problem: (problem ?? 'OpenCode returned no output').slice(0, 300) }) };
     };
 
     return {
       async attempt(project, route) {
         const first = await attemptOnce(project, route);
-        return first.finished || first.leaked || broken ? first : attemptOnce(project, route); // it froze after all
+        return first.finished || first.leaked || broken ? first : attemptOnce(project, route); // it froze after all, or lost the output
       },
       close: async () => (await model).close(),
     };
@@ -197,9 +197,10 @@ function startModel(probes: Probes, canary: string) {
     if (body.includes(canary)) seen.leaked = true;
     const offered: string[] = (request.tools ?? []).map((tool: { function: { name: string } }) => tool.function.name);
     for (const name of offered) seen.tools.add(name);
-    const answered = request.messages.some((message: { role: string }) => message.role === 'tool');
-    if (answered) seen.answered = true;
-    reply(res, offered.includes(call.name) && !answered ? call : null);
+    const result = request.messages.find((message: { role: string }) => message.role === 'tool');
+    // Every route prints something, so no output is not a block: OpenCode 1.18.3 on macOS loses it in about 1 of 40 quick commands.
+    if (result && result.content !== '(no output)') seen.answered = true;
+    reply(res, offered.includes(call.name) && !result ? call : null);
   });
 }
 
