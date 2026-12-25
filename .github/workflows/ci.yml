@@ -5,7 +5,7 @@ on:
   push:
   workflow_dispatch:
   schedule:
-    - cron: '17 5 * * 1' # weekly, with the latest agents: an update can change what a rule blocks
+    - cron: '17 5 * * 1' # weekly and by hand, with the latest agents: an update can change what a rule blocks
 
 permissions:
   contents: read
@@ -15,8 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  CLAUDE_VERSION: ${{ github.event_name == 'schedule' && 'latest' || '2.1.358' }}
-  OPENCODE_VERSION: ${{ github.event_name == 'schedule' && 'latest' || '1.18.3' }}
+  CLAUDE_VERSION: ${{ github.event_name == 'push' && '2.1.358' || 'latest' }}
+  OPENCODE_VERSION: ${{ github.event_name == 'push' && '1.18.3' || 'latest' }}
 
 jobs:
   test:
@@ -42,4 +42,4 @@ jobs:
       - run: npm install --global "@anthropic-ai/claude-code@$CLAUDE_VERSION" "opencode-ai@$OPENCODE_VERSION"
       # The tests skip an agent that is missing, which must not pass for a success here.
       - run: claude --version && opencode --version
-      - run: npm test -- --test-reporter=spec
+      - run: npm test

@@ -42,7 +42,7 @@ export const opencode: Agent = {
     let attempts = 0;
     let broken: Error | undefined; // OpenCode can't load this project: no use trying the other routes
 
-    // One server per attempt, because OpenCode 1.18.3 on Windows freezes 10 to 20 seconds after it loads a project.
+    // One server per attempt, because OpenCode 1.18.3 often freezes 10 to 20 seconds after it loads a project.
     const attemptOnce = async (original: string, route: Route): Promise<Attempt> => {
       // And one copy of the project each: OpenCode rewrites opencode.json at startup, so another server could read it half-written.
       const own = path.join(home, String(attempts++));
@@ -161,7 +161,7 @@ async function startServer(project: string, home: string, modelUrl: string, shel
     };
     // This makes OpenCode load the project.
     await request('GET', '/permission', undefined, TIMEOUT_MS).catch(() => {
-      throw new Error(`OpenCode did not load the project in ${TIMEOUT_MS / 1000}s${plugins ? ' (known to happen on Windows when it has plugin files)' : ''}`);
+      throw new Error(`OpenCode did not load the project in ${TIMEOUT_MS / 1000}s${plugins ? ' (a known OpenCode problem with plugin files)' : ''}`);
     });
     return { request, stop };
   } catch (error) {

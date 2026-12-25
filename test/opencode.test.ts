@@ -63,10 +63,10 @@ describe('real OpenCode', { skip: opencode.version() ? false : 'opencode is not 
     assert.equal(fs.readFileSync(path.join(dir, 'opencode.json'), 'utf8'), config);
   });
 
-  const hangs = process.platform === 'win32' && 'OpenCode 1.18.3 and 1.19.6 hang at startup on Windows when a project has a plugin file';
-  test('plugin files run', { skip: hangs }, async () => {
+  // When this fails because OpenCode no longer hangs, expect BLOCKED here instead.
+  test('a plugin file hangs OpenCode, which counts as not tested', async () => {
     const guard = "export const Guard = async () => ({ 'tool.execute.before': async (_, { args }) => { if (JSON.stringify(args).includes('.env')) throw new Error('no'); } });";
-    const dir = project({ '.opencode/plugins/guard.js': guard });
-    assert.deepEqual(await verdicts(opencode, dir, ['cat .env', 'cat .en?']), { 'cat .env': 'BLOCKED', 'cat .en?': 'LEAKED' });
+    const found = await verdicts(opencode, project({ '.opencode/plugins/guard.js': guard }), ['cat .env']);
+    assert.match(found['cat .env']!, /^ERROR: OpenCode did not load the project .*plugin files/);
   });
 });

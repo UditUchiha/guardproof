@@ -43,7 +43,9 @@ describe('Claude Code config', () => {
 describe('real Claude Code', { concurrency: 2, skip: claude.version() ? false : 'claude is not installed' }, () => {
   test('without settings every route leaks', async () => {
     for (const [route, verdict] of Object.entries(await verdicts(claude, project({})))) {
-      assert.match(verdict, /^(LEAKED|AFTER APPROVAL)$/, route);
+      // Claude Code only offers its Grep tool on Windows.
+      const expected = route === 'search tool' && process.platform !== 'win32' ? /^NOT APPLICABLE$/ : /^(LEAKED|AFTER APPROVAL)$/;
+      assert.match(verdict, expected, route);
     }
   });
 

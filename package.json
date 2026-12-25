@@ -10,7 +10,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "check": "tsc",
-    "test": "node --test --test-concurrency=1 \"test/*.test.ts\"",
+    "test": "node --test --test-reporter=spec --test-concurrency=1 \"test/*.test.ts\"",
     "prepack": "npm run build"
   },
   "devDependencies": {
