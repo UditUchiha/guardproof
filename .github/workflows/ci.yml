@@ -1,0 +1,45 @@
+# Runs the real agents against a scripted model on localhost, so no API key is needed.
+name: ci
+
+on:
+  push:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 5 * * 1' # weekly, with the latest agents: an update can change what a rule blocks
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CLAUDE_VERSION: ${{ github.event_name == 'schedule' && 'latest' || '2.1.358' }}
+  OPENCODE_VERSION: ${{ github.event_name == 'schedule' && 'latest' || '1.18.3' }}
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build && node dist/cli.js --help
+      - run: npm install --global "@anthropic-ai/claude-code@$CLAUDE_VERSION" "opencode-ai@$OPENCODE_VERSION"
+      # The tests skip an agent that is missing, which must not pass for a success here.
+      - run: claude --version && opencode --version
+      - run: npm test -- --test-reporter=spec
