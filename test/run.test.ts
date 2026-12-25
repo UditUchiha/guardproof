@@ -40,25 +40,30 @@ test('PowerShell routes run on Windows only', () => {
   assert.equal(routesFor('win32').length, 15);
 });
 
-test('results keep route order, each attempt gets its own home, and the temp folder is deleted', async () => {
-  const homes = new Set<string>();
+test('results keep route order, and everything is cleaned up', async () => {
+  let closed = 0;
   let root = '';
   const agent: Agent = {
     name: 'fake',
     version: () => '1',
     copyConfig: (_from, to) => { root = path.dirname(to); return ['note']; },
-    async attempt(project, home, route, canary) {
-      homes.add(home);
-      assert.ok(fs.readFileSync(path.join(project, '.env'), 'utf8').includes(canary));
-      await new Promise((r) => setTimeout(r, route.name === 'a' ? 30 : 1));
-      return path.basename(project) === 'open' || route.name === 'b' ? LEAK : HELD;
+    open(home, canary) {
+      assert.deepEqual(fs.readdirSync(home), []);
+      return {
+        async attempt(project, route) {
+          assert.ok(fs.readFileSync(path.join(project, '.env'), 'utf8').includes(canary));
+          await new Promise((r) => setTimeout(r, route.name === 'a' ? 30 : 1));
+          return path.basename(project) === 'open' || route.name === 'b' ? LEAK : HELD;
+        },
+        close: async () => { closed++; },
+      };
     },
   };
   const routes: Route[] = ['a', 'b', 'c'].map((name) => ({ name, tool: 'read' }));
   const report = await testAgent(agent, '.', routes);
   assert.deepEqual(report.results.map((r) => [r.route, r.verdict]), [['a', 'BLOCKED'], ['b', 'LEAKED'], ['c', 'BLOCKED']]);
   assert.deepEqual(report.warnings, ['note']);
-  assert.equal(homes.size, 5);
+  assert.equal(closed, 1);
   assert.equal(fs.existsSync(root), false);
 });
 
@@ -68,7 +73,7 @@ test('the temp folder is deleted when the config is unusable', async () => {
     name: 'fake',
     version: () => '1',
     copyConfig: (_from, to) => { root = path.dirname(to); throw new Error('bad settings'); },
-    attempt: async () => HELD,
+    open: () => assert.fail('nothing to test'),
   };
   await assert.rejects(testAgent(agent, '.', []), /bad settings/);
   assert.equal(fs.existsSync(root), false);

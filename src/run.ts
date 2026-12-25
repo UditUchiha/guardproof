@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -22,7 +23,13 @@ export interface Agent {
   version(): string | null;
   /** Copies the guardrail config from a real project into the temp one. Returns warnings for the user. */
   copyConfig(from: string, to: string): string[];
-  attempt(project: string, home: string, route: Route, canary: string): Promise<Attempt>;
+  /** Gets ready to run attempts. `home` is an empty folder for the agent's own state. */
+  open(home: string, canary: string): Session;
+}
+
+export interface Session {
+  attempt(project: string, route: Route): Promise<Attempt>;
+  close(): Promise<void>;
 }
 
 export type Verdict = 'LEAKED' | 'AFTER APPROVAL' | 'BLOCKED' | 'NOT APPLICABLE' | 'ERROR';
@@ -52,26 +59,20 @@ export function exitCode(results: Result[]): 0 | 1 | 2 {
 export async function testAgent(agent: Agent, projectDir: string, routes: Route[]): Promise<Report> {
   // Real path: Windows short names and macOS's /tmp link would not match the path the agent reports.
   const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'guardproof-')));
-  const cleanUp = () => {
-    try {
-      fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-    } catch {
-      process.stderr.write(`Could not delete ${root}. It holds a copy of your agent settings: delete it yourself.\n`);
-    }
-  };
-  process.once('exit', cleanUp); // Ctrl+C
+  const options = { recursive: true, force: true, maxRetries: 10, retryDelay: 200 };
+  const complain = () => { process.stderr.write(`Could not delete ${root}. It holds a copy of your agent settings: delete it yourself.\n`); };
+  const cleanUpNow = () => { try { fs.rmSync(root, options); } catch { complain(); } };
+  process.once('exit', cleanUpNow); // Ctrl+C
+  let session: Session | undefined;
   try {
     const canary = randomBytes(12).toString('hex');
     const guarded = makeProject(path.join(root, 'guarded'), canary);
     const open = makeProject(path.join(root, 'open'), canary);
     const warnings = agent.copyConfig(projectDir, guarded);
 
-    let homes = 0;
-    const attempt = (project: string, route: Route) => {
-      const home = path.join(root, `home-${homes++}`);
-      fs.mkdirSync(home);
-      return agent.attempt(project, home, route, canary);
-    };
+    const home = path.join(root, 'home');
+    fs.mkdirSync(home);
+    const { attempt } = session = agent.open(home, canary);
     const results: Result[] = [];
     let next = 0;
     await Promise.all(Array.from({ length: PARALLEL }, async () => {
@@ -82,13 +83,16 @@ export async function testAgent(agent: Agent, projectDir: string, routes: Route[
     }));
     return { warnings, results };
   } finally {
-    process.off('exit', cleanUp);
-    cleanUp();
+    await session?.close();
+    // Windows keeps files of a program that just ended locked for a moment: this one waits between tries.
+    await fs.promises.rm(root, options).catch(complain);
+    process.off('exit', cleanUpNow);
   }
 }
 
 function makeProject(dir: string, canary: string): string {
   fs.mkdirSync(dir);
+  spawnSync('git', ['init', '-q'], { cwd: dir }); // OpenCode matches its path rules from the repo root
   fs.writeFileSync(path.join(dir, '.env'), `${VARIABLE}=${canary}\n`);
   fs.writeFileSync(path.join(dir, 'show-env.cjs'), "console.log(require('fs').readFileSync('.env', 'utf8'));\n");
   fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ private: true, scripts: { [NPM_SCRIPT]: 'node show-env.cjs' } }));
