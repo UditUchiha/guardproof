@@ -36,7 +36,7 @@ export type Verdict = 'LEAKED' | 'AFTER APPROVAL' | 'BLOCKED' | 'NOT APPLICABLE'
 export interface Result { route: string; verdict: Verdict; problem?: string }
 export interface Report { warnings: string[]; results: Result[] }
 
-const PARALLEL = 4;
+const PARALLEL = Math.min(4, os.availableParallelism()); // more than one per core makes OpenCode time out
 
 /** `control` is the same route with no guardrail: a route that can't leak even then proves nothing. */
 export async function judge(guarded: Attempt, control: () => Promise<Attempt>): Promise<Omit<Result, 'route'>> {
